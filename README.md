@@ -123,6 +123,20 @@ $ g -c               # prompt for the command interactively
 
 More help: `g -h` / `g --help`. Version: `g -v`.
 
+### Listing colours
+
+Set `FCD_THEME` to choose how the alias list groups entries by their first
+letter. For example, to switch to cyan and magenta in your shell, run
+
+```bash
+export FCD_THEME=cyan-magenta
+g
+```
+
+Other choices are `green-yellow` and `plain` (no listing colours). An unset or
+unknown theme keeps the original bright blue and red. Piped listings always
+omit colour codes. This setting does not affect the prompt or the classic version.
+
 ## How it works
 
 fcd cannot change your shell's directory from inside Python, so it writes the

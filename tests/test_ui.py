@@ -1,4 +1,6 @@
 """Tests for fcd.ui."""
+import pytest
+
 from fcd.ui import Color, list_records
 
 
@@ -24,8 +26,9 @@ class TestColor:
 class TestListRecords:
     """Tests for list_records output behaviour."""
 
-    def test_no_color_when_not_tty(self, mocker, capsys):
+    def test_no_color_when_not_tty(self, mocker, capsys, monkeypatch):
         # Arrange
+        monkeypatch.setenv("FCD_THEME", "cyan-magenta")
         mocker.patch("fcd.ui.sys.stdout.isatty", return_value=False)
         # Act
         list_records(RECORDS, use_colors=True)
@@ -34,16 +37,27 @@ class TestListRecords:
         assert "\033" not in out
         assert "[apple] /apple" in out
 
-    def test_color_toggles_on_first_char_group(self, mocker, capsys):
-        # Arrange
+    @pytest.mark.parametrize("theme, first, second", [
+        (None, Color().bright_blue, Color().red),
+        ("unknown", Color().bright_blue, Color().red),
+        ("cyan-magenta", "\033[36m", "\033[35m"),
+        ("green-yellow", "\033[32m", "\033[33m"),
+        ("plain", "", ""),
+    ])
+    def test_listing_theme(self, theme, first, second, mocker, capsys, monkeypatch):
+        if theme is None:
+            monkeypatch.delenv("FCD_THEME", raising=False)
+        else:
+            monkeypatch.setenv("FCD_THEME", theme)
         mocker.patch("fcd.ui.sys.stdout.isatty", return_value=True)
-        # Act
-        list_records(RECORDS, use_colors=True)
-        out = capsys.readouterr().out
-        # Assert: both bright_blue and red appear (a->b change toggles)
-        color = Color()
-        assert color.bright_blue in out
-        assert color.red in out
+        list_records(RECORDS + [["cherry", "/cherry", ""]])
+        reset = Color().reset if first else ""
+        assert capsys.readouterr().out == (
+            f"{first}[apple] /apple\n"
+            f"{first}[avocado] /avocado\n"
+            f"{second}[banana] /banana\n"
+            f"{first}[cherry] /cherry\n{reset}"
+        )
 
     def test_filter_by_alias_prefix(self, mocker, capsys):
         # Arrange
@@ -64,7 +78,9 @@ class TestListRecords:
         # Assert
         assert "/apple : ls" in out
 
-    def test_use_colors_false_no_escapes(self, capsys):
+    def test_use_colors_false_no_escapes(self, mocker, capsys, monkeypatch):
+        monkeypatch.setenv("FCD_THEME", "green-yellow")
+        mocker.patch("fcd.ui.sys.stdout.isatty", return_value=True)
         # Act
         list_records(RECORDS, use_colors=False)
         out = capsys.readouterr().out
