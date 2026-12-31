@@ -9,6 +9,7 @@ Owns terminal colours and the record-listing presentation. Interactive input is
 delegated to the selector strategy (see :mod:`fcd.selectors`).
 """
 import logging
+import os
 import sys
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,16 @@ class Color:
         """ANSI code to reset to the default colour."""
         return self._reset
 
+    @property
+    def listing_colors(self) -> tuple[str, str]:
+        """Alternating alias colours, falling back to the original pair."""
+        themes = {
+            "cyan-magenta": ("\033[36m", "\033[35m"),
+            "green-yellow": ("\033[32m", "\033[33m"),
+            "plain": ("", ""),
+        }
+        return themes.get(os.getenv("FCD_THEME", ""), (self.bright_blue, self.red))
+
 
 def _should_use_colors(explicit: bool) -> bool:
     """Decide whether colours should be emitted.
@@ -71,8 +82,8 @@ def list_records(records: list, alias: str = "", show_cmd: bool = False,
                  use_colors: bool = True, color: Color | None = None) -> None:
     """Print alias/directory records to the console.
 
-    Colours alternate between bright blue and red whenever the first character
-    of the alias changes, matching the original program's visual grouping.
+    The FCD_THEME colours alternate whenever the first character of the alias
+    changes. The default pair is bright blue and red.
 
     Args:
         records: A list of ``[alias, directory, command]`` lists.
@@ -83,17 +94,14 @@ def list_records(records: list, alias: str = "", show_cmd: bool = False,
     """
     logger.debug("Enter")
     color = color or Color()
-    use_colors = _should_use_colors(use_colors)
+    current_color, other_color = (
+        color.listing_colors if _should_use_colors(use_colors) else ("", "")
+    )
 
     first_char = ""
-    current_color = color.bright_blue if use_colors else ""
-
     for record in records:
-        if use_colors and not record[0].startswith(first_char):
-            if current_color == color.bright_blue:
-                current_color = color.red
-            else:
-                current_color = color.bright_blue
+        if not record[0].startswith(first_char):
+            current_color, other_color = other_color, current_color
         first_char = record[0][0]
 
         if record[0].startswith(alias):
@@ -101,6 +109,6 @@ def list_records(records: list, alias: str = "", show_cmd: bool = False,
                 print(f"{current_color}[{record[0]}] {record[1]} : {record[2]}")
             else:
                 print(f"{current_color}[{record[0]}] {record[1]}")
-    if use_colors:
+    if current_color:
         print(color.reset, end="")
     logger.debug("Exit")
